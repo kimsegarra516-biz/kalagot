@@ -78,7 +78,7 @@ export function POS({ products, branchId, onCheckout }: POSProps) {
   const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const total = subtotal;
 
-  const handlePayment = (method: 'Cash' | 'Card' | 'Mobile' | 'Credit') => {
+  const handlePayment = (method: 'Cash' | 'Card' | 'Mobile' | 'Credit' | 'Split') => {
     if (cart.length === 0) return;
     onCheckout({
       branchId,

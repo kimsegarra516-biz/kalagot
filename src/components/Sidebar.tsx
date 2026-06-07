@@ -1,5 +1,5 @@
 import React from 'react';
-import { Store, MonitorPlay, Package, Activity, Settings, Banknote, Users, Truck, Tags, CreditCard, Receipt, SplitSquareHorizontal, UserCircle, LogOut, FileText, BrainCircuit } from 'lucide-react';
+import { Store, MonitorPlay, Package, Activity, Settings, Banknote, Users, Truck, Tags, CreditCard, Receipt, SquareSplitHorizontal as SplitSquareHorizontal, CircleUser as UserCircle, LogOut, FileText, BrainCircuit } from 'lucide-react';
 
 type SidebarProps = {
   activeTab: string;
@@ -9,9 +9,10 @@ type SidebarProps = {
   branches: { id: string; name: string }[];
   companyName?: string;
   onNavItemClick?: () => void;
+  onSignOut: () => void;
 };
 
-export function Sidebar({ activeTab, setActiveTab, activeBranchId, setActiveBranchId, branches, companyName = 'Zite POS', onNavItemClick }: SidebarProps) {
+export function Sidebar({ activeTab, setActiveTab, activeBranchId, setActiveBranchId, branches, companyName = 'Zite POS', onNavItemClick, onSignOut }: SidebarProps) {
   const navItems = [
     { id: 'dashboard', label: 'Dashboard', icon: Activity },
     { id: 'pos', label: 'Point of Sale', icon: MonitorPlay },
@@ -81,7 +82,7 @@ export function Sidebar({ activeTab, setActiveTab, activeBranchId, setActiveBran
           <Settings className="w-5 h-5" />
           Settings
         </button>
-        <button className="w-full flex items-center gap-3 px-3 py-2 rounded-lg transition-colors text-sm font-medium text-rose-500 hover:bg-rose-500/10 hover:text-rose-400">
+        <button onClick={onSignOut} className="w-full flex items-center gap-3 px-3 py-2 rounded-lg transition-colors text-sm font-medium text-rose-500 hover:bg-rose-500/10 hover:text-rose-400">
           <LogOut className="w-5 h-5" />
           Sign Out
         </button>

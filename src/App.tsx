@@ -21,8 +21,10 @@ import { SettingsSection } from './components/SettingsSection';
 import { AuditLogSection } from './components/AuditLogSection';
 import { AIAnalysisSection } from './components/AIAnalysisSection';
 import { GenericFormModal } from './components/GenericFormModal';
+import { LoginPage } from './components/LoginPage';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { Transaction } from './types';
-import { Menu, Store } from 'lucide-react';
+import { Menu, Store, Loader as Loader2 } from 'lucide-react';
 
 const TABLE_SCHEMAS: Record<string, any[]> = {
   products: [
@@ -63,8 +65,9 @@ const TABLE_SCHEMAS: Record<string, any[]> = {
   ]
 };
 
-export default function App() {
-  const [activeTab, setActiveTab] = useState('pos');
+function MainApp() {
+  const { user, loading, signOut } = useAuth();
+  const [activeTab, setActiveTab] = useState('dashboard');
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [branches, setBranches] = useState<any[]>([]);
   const [activeBranchId, setActiveBranchId] = useState('');
@@ -78,7 +81,7 @@ export default function App() {
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [modalTable, setModalTable] = useState<string | null>(null);
-  
+
   const [companyName, setCompanyName] = useState('Zite POS');
   const [currency, setCurrency] = useState('$');
   const [categories, setCategories] = useState<any[]>([]);
@@ -122,14 +125,51 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    fetchData();
-  }, []);
+    if (user) {
+      fetchData();
+    }
+  }, [user]);
 
-  const handleDeleteProduct = (id: string) => setProducts(p => p.filter(x => x.id !== id));
-  const handleDeleteCategory = (id: string) => setCategories(c => c.filter(x => x.id !== id));
-  const handleDeleteAllocation = (id: string) => setAllocations(a => a.filter(x => x.id !== id));
-  const handleDeleteExpense = (id: string) => setExpenses(e => e.filter(ex => ex.id !== id));
-  const handleDeleteSupplier = (id: string) => setSuppliers(s => s.filter(sup => sup.id !== id));
+  const handleDeleteProduct = async (id: string) => {
+    try {
+      await fetch(`/api/products/${id}`, { method: 'DELETE' });
+      setProducts(p => p.filter(x => x.id !== id));
+    } catch (err) {
+      console.error('Failed to delete product:', err);
+    }
+  };
+  const handleDeleteCategory = async (id: string) => {
+    try {
+      await fetch(`/api/categories/${id}`, { method: 'DELETE' });
+      setCategories(c => c.filter(x => x.id !== id));
+    } catch (err) {
+      console.error('Failed to delete category:', err);
+    }
+  };
+  const handleDeleteAllocation = async (id: string) => {
+    try {
+      await fetch(`/api/allocations/${id}`, { method: 'DELETE' });
+      setAllocations(a => a.filter(x => x.id !== id));
+    } catch (err) {
+      console.error('Failed to delete allocation:', err);
+    }
+  };
+  const handleDeleteExpense = async (id: string) => {
+    try {
+      await fetch(`/api/expenses/${id}`, { method: 'DELETE' });
+      setExpenses(e => e.filter(ex => ex.id !== id));
+    } catch (err) {
+      console.error('Failed to delete expense:', err);
+    }
+  };
+  const handleDeleteSupplier = async (id: string) => {
+    try {
+      await fetch(`/api/suppliers/${id}`, { method: 'DELETE' });
+      setSuppliers(s => s.filter(sup => sup.id !== id));
+    } catch (err) {
+      console.error('Failed to delete supplier:', err);
+    }
+  };
 
   const handleRefund = (transactionId: string) => {
     setTransactions(prev => prev.map(t => {
@@ -186,18 +226,18 @@ export default function App() {
 
   const handleModalSubmit = async (data: any) => {
     if (!modalTable) return;
-    
+
     // Add default schema values
     const payload = { ...data };
     payload.id = `${modalTable.toUpperCase().slice(0, 3)}-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
-    
+
     if (modalTable === 'products') payload.stock = {};
     if (modalTable === 'transactions' || modalTable === 'expenses' || modalTable === 'allocations') {
       payload.date = new Date().toISOString();
     }
     if (modalTable === 'allocations' || modalTable === 'transactions') payload.items = [];
     if (modalTable === 'customers') payload.loyaltyPoints = 0;
-    
+
     if (['expenses', 'customers', 'transactions', 'staff', 'allocations'].includes(modalTable)) {
       payload.branchId = activeBranchId;
     }
@@ -221,11 +261,26 @@ export default function App() {
     setModalTable(null);
   };
 
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-slate-100 flex items-center justify-center">
+        <div className="flex flex-col items-center gap-4">
+          <Loader2 className="w-12 h-12 text-indigo-600 animate-spin" />
+          <p className="text-slate-600 font-medium">Loading...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <LoginPage />;
+  }
+
   return (
     <div className="flex h-screen w-full bg-slate-100 font-sans text-slate-800 overflow-hidden relative">
       {/* Mobile overlay */}
       {isSidebarOpen && (
-        <div 
+        <div
           className="fixed inset-0 bg-black/50 z-40 lg:hidden backdrop-blur-sm"
           onClick={() => setIsSidebarOpen(false)}
         />
@@ -233,17 +288,18 @@ export default function App() {
 
       {/* Sidebar container */}
       <div className={`fixed inset-y-0 left-0 z-50 transform transition-transform duration-300 ease-in-out lg:relative lg:translate-x-0 ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
-        <Sidebar 
-          activeTab={activeTab} 
+        <Sidebar
+          activeTab={activeTab}
           setActiveTab={setActiveTab}
           activeBranchId={activeBranchId}
           setActiveBranchId={setActiveBranchId}
           branches={branches}
           companyName={companyName}
           onNavItemClick={() => setIsSidebarOpen(false)}
+          onSignOut={signOut}
         />
       </div>
-      
+
       <main className="flex-1 flex flex-col min-w-0 h-full relative">
         {/* Mobile Header */}
         <div className="lg:hidden bg-slate-900 text-white p-4 flex items-center justify-between shadow-md z-30 relative">
@@ -282,14 +338,22 @@ export default function App() {
       )}
 
       {modalTable && TABLE_SCHEMAS[modalTable] && (
-        <GenericFormModal 
-          table={modalTable} 
-          fields={TABLE_SCHEMAS[modalTable]} 
-          onClose={() => setModalTable(null)} 
-          onSubmit={handleModalSubmit} 
+        <GenericFormModal
+          table={modalTable}
+          fields={TABLE_SCHEMAS[modalTable]}
+          onClose={() => setModalTable(null)}
+          onSubmit={handleModalSubmit}
         />
       )}
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <MainApp />
+    </AuthProvider>
   );
 }
 
