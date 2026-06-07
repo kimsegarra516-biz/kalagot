@@ -1,4 +1,5 @@
-import 'dotenv/config';
+import dotenv from 'dotenv';
+dotenv.config({ override: true });
 import express from 'express';
 import path from 'path';
 import cors from 'cors';
@@ -88,6 +89,37 @@ Please provide a brief, professional structural analysis and performance insight
 
   // Basic API for mutations could be added here as needed
   // For now, since the frontend state might just be local, let's allow it to sync or we can implement specific endpoints.
+
+  // Generic POST endpoint for inserting records
+  app.post('/api/:table', async (req, res) => {
+    try {
+      const { table } = req.params;
+      const data = req.body;
+      const tb = (schema as any)[table];
+      if (!tb) return res.status(404).json({ error: 'Table not found' });
+      
+      await db.insert(tb).values(data);
+      res.json({ success: true, data });
+    } catch (error: any) {
+      console.error(`Error inserting into ${req.params.table}:`, error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Generic DELETE endpoint
+  app.delete('/api/:table/:id', async (req, res) => {
+    try {
+      const { table, id } = req.params;
+      const tb = (schema as any)[table];
+      if (!tb) return res.status(404).json({ error: 'Table not found' });
+      
+      await db.delete(tb).where(eq(tb.id, id));
+      res.json({ success: true });
+    } catch (error: any) {
+      console.error(`Error deleting from ${req.params.table}:`, error);
+      res.status(500).json({ error: error.message });
+    }
+  });
 
   if (process.env.NODE_ENV !== 'production') {
     const vite = await createViteServer({

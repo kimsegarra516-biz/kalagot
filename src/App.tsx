@@ -20,8 +20,48 @@ import { CreditSection } from './components/CreditSection';
 import { SettingsSection } from './components/SettingsSection';
 import { AuditLogSection } from './components/AuditLogSection';
 import { AIAnalysisSection } from './components/AIAnalysisSection';
+import { GenericFormModal } from './components/GenericFormModal';
 import { Transaction } from './types';
 import { Menu, Store } from 'lucide-react';
+
+const TABLE_SCHEMAS: Record<string, any[]> = {
+  products: [
+    { name: 'name', label: 'Product Name', type: 'text', required: true },
+    { name: 'price', label: 'Price', type: 'number', required: true },
+    { name: 'cost', label: 'Cost', type: 'number', required: true },
+    { name: 'category', label: 'Category', type: 'text', required: true },
+    { name: 'image', label: 'Image URL', type: 'text' }
+  ],
+  branches: [
+    { name: 'name', label: 'Branch Name', type: 'text', required: true },
+    { name: 'location', label: 'Location', type: 'text', required: true }
+  ],
+  customers: [
+    { name: 'name', label: 'Full Name', type: 'text', required: true },
+    { name: 'phone', label: 'Phone', type: 'text', required: true },
+    { name: 'email', label: 'Email', type: 'email', required: true }
+  ],
+  staff: [
+    { name: 'name', label: 'Full Name', type: 'text', required: true },
+    { name: 'role', label: 'Role', type: 'text', required: true },
+    { name: 'status', label: 'Status (Active/Inactive)', type: 'text', required: true }
+  ],
+  suppliers: [
+    { name: 'name', label: 'Supplier Name', type: 'text', required: true },
+    { name: 'contact', label: 'Contact Person', type: 'text', required: true },
+    { name: 'email', label: 'Email', type: 'email', required: true },
+    { name: 'status', label: 'Status', type: 'text', required: true }
+  ],
+  categories: [
+    { name: 'name', label: 'Category Name', type: 'text', required: true },
+    { name: 'count', label: 'Initial Count', type: 'number', required: true }
+  ],
+  expenses: [
+    { name: 'category', label: 'Category', type: 'text', required: true },
+    { name: 'amount', label: 'Amount', type: 'number', required: true },
+    { name: 'description', label: 'Description', type: 'text', required: true }
+  ]
+};
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('pos');
@@ -36,33 +76,52 @@ export default function App() {
   const [expenses, setExpenses] = useState<any[]>([]);
   const [allocations, setAllocations] = useState<any[]>([]);
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [modalTable, setModalTable] = useState<string | null>(null);
   
   const [companyName, setCompanyName] = useState('Zite POS');
   const [currency, setCurrency] = useState('$');
   const [categories, setCategories] = useState<any[]>([]);
 
-  useEffect(() => {
-    async function fetchData() {
-      try {
-        const response = await fetch('/api/data');
-        if (response.ok) {
-          const data = await response.json();
-          setBranches(data.branches || []);
-          if (data.branches?.length > 0 && !activeBranchId) setActiveBranchId(data.branches[0].id);
-          setProducts(data.products || []);
-          setCategories(data.categories || []);
-          setTransactions(data.transactions || []);
-          setCustomers(data.customers || []);
-          setStaff(data.staff || []);
-          setSuppliers(data.suppliers || []);
-          setExpenses(data.expenses || []);
-          setAllocations(data.allocations || []);
-          setAuditLogs(data.auditLogs || []);
-        }
-      } catch (err) {
-        console.error('Failed to fetch data:', err);
+  const fetchData = async () => {
+    try {
+      const response = await fetch('/api/data');
+      if (response.ok) {
+        const data = await response.json();
+        setBranches(data.branches || []);
+        if (data.branches?.length > 0 && !activeBranchId) setActiveBranchId(data.branches[0].id);
+        setProducts(data.products || []);
+        setCategories(data.categories || []);
+        setTransactions(data.transactions || []);
+        setCustomers(data.customers || []);
+        setStaff(data.staff || []);
+        setSuppliers(data.suppliers || []);
+        setExpenses(data.expenses || []);
+        setAllocations(data.allocations || []);
+        setAuditLogs(data.auditLogs || []);
       }
+    } catch (err) {
+      console.error('Failed to fetch data:', err);
     }
+  };
+
+  useEffect(() => {
+    const handleToast = (e: any) => {
+      setToastMessage(e.detail);
+      setTimeout(() => setToastMessage(null), 3000);
+    };
+    const handleModal = (e: any) => {
+      setModalTable(e.detail);
+    };
+    window.addEventListener('show-toast', handleToast);
+    window.addEventListener('show-add-modal', handleModal);
+    return () => {
+      window.removeEventListener('show-toast', handleToast);
+      window.removeEventListener('show-add-modal', handleModal);
+    };
+  }, []);
+
+  useEffect(() => {
     fetchData();
   }, []);
 
@@ -125,6 +184,43 @@ export default function App() {
     });
   };
 
+  const handleModalSubmit = async (data: any) => {
+    if (!modalTable) return;
+    
+    // Add default schema values
+    const payload = { ...data };
+    payload.id = `${modalTable.toUpperCase().slice(0, 3)}-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
+    
+    if (modalTable === 'products') payload.stock = {};
+    if (modalTable === 'transactions' || modalTable === 'expenses' || modalTable === 'allocations') {
+      payload.date = new Date().toISOString();
+    }
+    if (modalTable === 'allocations' || modalTable === 'transactions') payload.items = [];
+    if (modalTable === 'customers') payload.loyaltyPoints = 0;
+    
+    if (['expenses', 'customers', 'transactions', 'staff', 'allocations'].includes(modalTable)) {
+      payload.branchId = activeBranchId;
+    }
+
+    try {
+      const resp = await fetch(`/api/${modalTable}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (resp.ok) {
+        setToastMessage(`Successfully added to ${modalTable}`);
+        await fetchData();
+      } else {
+        const err = await resp.json();
+        setToastMessage(`Error: ${err.error || 'Failed to add'}`);
+      }
+    } catch (e: any) {
+      setToastMessage(`Error: ${e.message}`);
+    }
+    setModalTable(null);
+  };
+
   return (
     <div className="flex h-screen w-full bg-slate-100 font-sans text-slate-800 overflow-hidden relative">
       {/* Mobile overlay */}
@@ -178,6 +274,21 @@ export default function App() {
           {activeTab === 'settings' && <SettingsSection companyName={companyName} setCompanyName={setCompanyName} currency={currency} setCurrency={setCurrency} />}
         </div>
       </main>
+
+      {toastMessage && (
+        <div className="fixed bottom-4 right-4 bg-slate-800 text-white px-6 py-3 rounded-xl shadow-2xl z-50 animate-bounce">
+          {toastMessage}
+        </div>
+      )}
+
+      {modalTable && TABLE_SCHEMAS[modalTable] && (
+        <GenericFormModal 
+          table={modalTable} 
+          fields={TABLE_SCHEMAS[modalTable]} 
+          onClose={() => setModalTable(null)} 
+          onSubmit={handleModalSubmit} 
+        />
+      )}
     </div>
   );
 }

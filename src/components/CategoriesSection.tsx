@@ -16,7 +16,7 @@ export function CategoriesSection({ categories, onDeleteCategory }: CategoriesSe
           <h2 className="text-3xl font-bold text-slate-800 tracking-tight">Product Categories</h2>
           <p className="text-slate-500 font-medium mt-1">Manage product classification.</p>
         </div>
-        <button onClick={() => { const val = window.prompt("Enter value to add:"); if (val) alert("Feature coming soon! Added: " + val); }} className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-bold flex items-center gap-2 shadow-md transition-colors">
+        <button onClick={() => { window.dispatchEvent(new CustomEvent('show-add-modal', { detail: 'categories' })); }} className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-bold flex items-center gap-2 shadow-md transition-colors">
           <Plus className="w-5 h-5" />
           Add Category
         </button>

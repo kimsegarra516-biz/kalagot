@@ -39,7 +39,7 @@ export function CustomerPortal({ customers, branchId }: CustomerPortalProps) {
               className="w-full md:w-64 pl-10 pr-4 py-2 bg-white border border-slate-200 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all font-medium"
             />
           </div>
-          <button onClick={() => { const val = window.prompt("Enter value to add:"); if (val) alert("Feature coming soon! Added: " + val); }} className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-bold flex items-center gap-2 shadow-md transition-colors">
+          <button onClick={() => { window.dispatchEvent(new CustomEvent('show-add-modal', { detail: 'customers' })); }} className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-bold flex items-center gap-2 shadow-md transition-colors">
             <Plus className="w-5 h-5" />
             <span className="hidden sm:inline">Add Customer</span>
           </button>

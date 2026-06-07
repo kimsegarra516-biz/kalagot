@@ -32,8 +32,7 @@ export function Inventory({ products, branchId, onDeleteProduct }: InventoryProp
             />
           </div>
           <button onClick={() => {
-            const name = window.prompt("Enter product name:");
-            if (name) alert("Feature coming soon! " + name); 
+            window.dispatchEvent(new CustomEvent('show-add-modal', { detail: 'products' }));
           }} className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-bold flex items-center justify-center gap-2 shadow-md transition-colors whitespace-nowrap">
             <Plus className="w-5 h-5" />
             <span className="hidden sm:inline">Add Item</span>
