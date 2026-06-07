@@ -106,6 +106,37 @@ Please provide a brief, professional structural analysis and performance insight
     }
   });
 
+  // Generic PATCH endpoint for updating records
+  app.patch('/api/:table/:id', async (req, res) => {
+    try {
+      const { table, id } = req.params;
+      const data = req.body;
+      const tb = (schema as any)[table];
+      if (!tb) return res.status(404).json({ error: 'Table not found' });
+
+      // Build update object from schema columns, skipping 'id'
+      const updateData: Record<string, any> = {};
+      for (const [key, value] of Object.entries(data)) {
+        if (key === 'id') continue;
+        // Map camelCase to snake_case column names
+        const colName = key.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`);
+        if ((tb as any)[colName] !== undefined) {
+          updateData[colName] = value;
+        }
+      }
+
+      if (Object.keys(updateData).length === 0) {
+        return res.status(400).json({ error: 'No valid fields to update' });
+      }
+
+      await db.update(tb).set(updateData).where(eq(tb.id, id));
+      res.json({ success: true });
+    } catch (error: any) {
+      console.error(`Error updating ${req.params.table}:`, error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   // Generic DELETE endpoint
   app.delete('/api/:table/:id', async (req, res) => {
     try {

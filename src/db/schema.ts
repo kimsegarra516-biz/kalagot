@@ -1,4 +1,4 @@
-import { pgTable, text, serial, integer, timestamp, jsonb, decimal, varchar } from 'drizzle-orm/pg-core';
+import { pgTable, text, integer, timestamp, jsonb, decimal, varchar } from 'drizzle-orm/pg-core';
 
 export const branches = pgTable('branches', {
   id: varchar('id', { length: 255 }).primaryKey(),

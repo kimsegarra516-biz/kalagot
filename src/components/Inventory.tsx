@@ -90,7 +90,7 @@ export function Inventory({ products, branchId, onDeleteProduct }: InventoryProp
               })}
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="p-8 text-center text-slate-400">No products found.</td>
+                  <td colSpan={7} className="p-8 text-center text-slate-400">No products found.</td>
                 </tr>
               )}
             </tbody>

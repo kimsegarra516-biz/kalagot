@@ -58,7 +58,7 @@ export function AllocationSection({ allocations, branches, onDeleteAllocation }:
               ))}
               {allocations.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="p-8 text-center text-slate-400">No allocations found.</td>
+                  <td colSpan={6} className="p-8 text-center text-slate-400">No allocations found.</td>
                 </tr>
               )}
             </tbody>

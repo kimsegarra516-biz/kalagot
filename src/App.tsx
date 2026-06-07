@@ -62,6 +62,11 @@ const TABLE_SCHEMAS: Record<string, any[]> = {
     { name: 'category', label: 'Category', type: 'text', required: true },
     { name: 'amount', label: 'Amount', type: 'number', required: true },
     { name: 'description', label: 'Description', type: 'text', required: true }
+  ],
+  allocations: [
+    { name: 'fromBranchId', label: 'From Branch ID', type: 'text', required: true },
+    { name: 'toBranchId', label: 'To Branch ID', type: 'text', required: true },
+    { name: 'status', label: 'Status (Pending/Completed)', type: 'text', required: true }
   ]
 };
 
@@ -92,7 +97,7 @@ function MainApp() {
       if (response.ok) {
         const data = await response.json();
         setBranches(data.branches || []);
-        if (data.branches?.length > 0 && !activeBranchId) setActiveBranchId(data.branches[0].id);
+        if (data.branches?.length > 0) setActiveBranchId(prev => prev || data.branches[0].id);
         setProducts(data.products || []);
         setCategories(data.categories || []);
         setTransactions(data.transactions || []);
@@ -171,57 +176,105 @@ function MainApp() {
     }
   };
 
-  const handleRefund = (transactionId: string) => {
-    setTransactions(prev => prev.map(t => {
-      if (t.id === transactionId && t.status !== 'Refunded') {
-        setProducts(prevProducts => prevProducts.map(p => {
-          const itemInCart = t.items.find(item => item.id === p.id);
-          if (itemInCart) {
-            return {
-              ...p,
-              stock: {
-                ...p.stock,
-                [t.branchId]: (p.stock[t.branchId] || 0) + itemInCart.quantity
-              }
-            };
-          }
-          return p;
-        }));
-        return { ...t, status: 'Refunded' };
+  const handleRefund = async (transactionId: string) => {
+    const transaction = transactions.find(t => t.id === transactionId);
+    if (!transaction || transaction.status === 'Refunded') return;
+
+    try {
+      await fetch(`/api/transactions/${transactionId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'Refunded' }),
+      });
+
+      // Restore stock for each item
+      for (const item of transaction.items) {
+        const product = products.find(p => p.id === item.id);
+        if (product) {
+          const currentStock = product.stock[transaction.branchId] || 0;
+          const newStock = { ...product.stock, [transaction.branchId]: currentStock + item.quantity };
+          await fetch(`/api/products/${item.id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ stock: newStock }),
+          });
+        }
       }
-      return t;
-    }));
+
+      setTransactions(prev => prev.map(t => t.id === transactionId ? { ...t, status: 'Refunded' } : t));
+      setProducts(prevProducts => prevProducts.map(p => {
+        const itemInCart = transaction.items.find(item => item.id === p.id);
+        if (itemInCart) {
+          return { ...p, stock: { ...p.stock, [transaction.branchId]: (p.stock[transaction.branchId] || 0) + itemInCart.quantity } };
+        }
+        return p;
+      }));
+    } catch (err) {
+      console.error('Refund failed:', err);
+      setToastMessage('Refund failed. Please try again.');
+    }
   };
 
-  const handleCheckout = (transactionData: Omit<Transaction, 'id' | 'date'>) => {
-    // Generate new transaction ID and timestamp
+  const handleMarkPaid = async (transactionId: string) => {
+    try {
+      await fetch(`/api/transactions/${transactionId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'Paid' }),
+      });
+      setTransactions(prev => prev.map(t => t.id === transactionId ? { ...t, status: 'Paid' } : t));
+    } catch (err) {
+      console.error('Mark paid failed:', err);
+      setToastMessage('Failed to mark as paid.');
+    }
+  };
+
+  const handleCheckout = async (transactionData: Omit<Transaction, 'id' | 'date'>) => {
+    const newId = `TXN-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
+    const status = transactionData.paymentMethod === 'Credit' ? 'Unpaid' : 'Paid';
     const newTransaction: Transaction = {
       ...transactionData,
-      id: `TXN-${Math.random().toString(36).substr(2, 9).toUpperCase()}`,
+      id: newId,
       date: new Date().toISOString(),
-      status: transactionData.paymentMethod === 'Credit' ? 'Unpaid' : 'Paid',
+      status,
     };
 
-    // Update transactions
-    setTransactions(prev => [...prev, newTransaction]);
-
-    // Update product stock
-    setProducts(prevProducts => {
-      return prevProducts.map(product => {
-        const itemInCart = transactionData.items.find(item => item.id === product.id);
-        if (itemInCart) {
-          const currentStock = product.stock[activeBranchId] || 0;
-          return {
-            ...product,
-            stock: {
-              ...product.stock,
-              [activeBranchId]: Math.max(0, currentStock - itemInCart.quantity)
-            }
-          };
-        }
-        return product;
+    try {
+      await fetch('/api/transactions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newTransaction),
       });
-    });
+
+      // Update stock for each item in cart
+      for (const item of transactionData.items) {
+        const product = products.find(p => p.id === item.id);
+        if (product) {
+          const currentStock = product.stock[activeBranchId] || 0;
+          const newStock = { ...product.stock, [activeBranchId]: Math.max(0, currentStock - item.quantity) };
+          await fetch(`/api/products/${item.id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ stock: newStock }),
+          });
+        }
+      }
+
+      setTransactions(prev => [...prev, newTransaction]);
+      setProducts(prevProducts =>
+        prevProducts.map(product => {
+          const itemInCart = transactionData.items.find(item => item.id === product.id);
+          if (itemInCart) {
+            const currentStock = product.stock[activeBranchId] || 0;
+            return { ...product, stock: { ...product.stock, [activeBranchId]: Math.max(0, currentStock - itemInCart.quantity) } };
+          }
+          return product;
+        })
+      );
+    } catch (err) {
+      console.error('Checkout failed:', err);
+      setToastMessage('Checkout failed. Please try again.');
+    }
   };
 
   const handleModalSubmit = async (data: any) => {
@@ -319,7 +372,7 @@ function MainApp() {
           {activeTab === 'categories' && <CategoriesSection categories={categories} onDeleteCategory={handleDeleteCategory} />}
           {activeTab === 'allocations' && <AllocationSection allocations={allocations} branches={branches} onDeleteAllocation={handleDeleteAllocation} />}
           {activeTab === 'sales_history' && <Transactions transactions={transactions} branchId={activeBranchId} onRefund={handleRefund} />}
-          {activeTab === 'credits' && <CreditSection transactions={transactions} branchId={activeBranchId} />}
+          {activeTab === 'credits' && <CreditSection transactions={transactions} branchId={activeBranchId} onMarkPaid={handleMarkPaid} />}
           {activeTab === 'expenses' && <ExpenseSection expenses={expenses} branchId={activeBranchId} onDeleteExpense={handleDeleteExpense} />}
           {activeTab === 'suppliers' && <SupplierSection suppliers={suppliers} onDeleteSupplier={handleDeleteSupplier} />}
           {activeTab === 'customers' && <CustomerPortal customers={customers} branchId={activeBranchId} />}

@@ -4,9 +4,10 @@ import { Transaction } from '../types';
 type CreditSectionProps = {
   transactions: Transaction[];
   branchId: string;
+  onMarkPaid: (id: string) => void;
 };
 
-export function CreditSection({ transactions, branchId }: CreditSectionProps) {
+export function CreditSection({ transactions, branchId, onMarkPaid }: CreditSectionProps) {
   // Assuming credit transactions have paymentMethod 'Credit' or status 'Unpaid'
   const branchCredits = transactions.filter(t => t.branchId === branchId && (t.paymentMethod === 'Credit' || t.status === 'Unpaid'));
 
@@ -39,7 +40,7 @@ export function CreditSection({ transactions, branchId }: CreditSectionProps) {
                   <td className="p-4 text-slate-600">{c.customerId || 'Walk-in'}</td>
                   <td className="p-4 font-bold text-rose-600 text-right">${c.total.toFixed(2)}</td>
                   <td className="p-4 text-center">
-                    <button className="bg-emerald-100 text-emerald-700 hover:bg-emerald-200 px-3 py-1 rounded-full text-xs font-bold transition-colors">
+                    <button onClick={() => onMarkPaid(c.id)} className="bg-emerald-100 text-emerald-700 hover:bg-emerald-200 px-3 py-1 rounded-full text-xs font-bold transition-colors">
                       Mark Paid
                     </button>
                   </td>
